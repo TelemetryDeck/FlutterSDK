@@ -1,3 +1,29 @@
+## 5.1.0
+
+- Heartbeat signals: `startHeartbeatEvents(HeartbeatFrequency.minute)` sends a `TelemetryDeck.Session.heartbeat` signal at the beginning of every minute of active use, until `stopHeartbeatEvents()` or `stop()` is called.
+
+- [iOS/macOS] The SwiftSDK has been updated to [3.0.0-beta.10](https://github.com/TelemetryDeck/SwiftSDK/releases/tag/3.0.0-beta.10).
+
+- [Android] The KotlinSDK has been updated to [7.4.1](https://github.com/TelemetryDeck/KotlinSDK/releases/tag/7.4.1).
+
+- [BREAKING] Signals are now sent to the TelemetryDeck v3 ingest API.
+
+- [BREAKING] Signal names and parameter keys are validated client side.
+
+- [iOS/macOS] The `TelemetryDeck.AppInfo.bundleIdentifier` parameter is now automatically included.
+
+- [BREAKING] [Android] A configuration rejected by `start()` completes with code `INIT_FAILED` instead of `TELEMETRY_ERROR`.
+
+- [BREAKING] [Android] A session now starts or resumes when `start()` is called instead of when the apps enters foreground for the first time.
+
+- [BREAKING] [Android] `TelemetryDeck.Retention.previousSessionSeconds` and `TelemetryDeck.Retention.averageSessionSeconds` count foreground time only.
+
+- [BREAKING] [Android] `TelemetryDeck.Acquisition.firstSessionDate`, `TelemetryDeck.Retention.distinctDaysUsed` and `TelemetryDeck.Retention.distinctDaysUsedLastMonth` use calendar dates in UTC instead of the device's time zone.
+
+- [Android] Signals that have not been sent yet are no longer lost when `start()` is called right after `stop()`.
+
+- [Android] `TelemetryDeck.SDK.buildType` correctly reprents if the app has been built as  `debug` or `release`.
+
 ## 5.0.2
 
 - [Android] The KotlinSDK has been updated to [7.3.1](https://github.com/TelemetryDeck/KotlinSDK/releases/tag/7.3.1).

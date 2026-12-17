@@ -57,6 +57,16 @@ abstract class TelemetrydecksdkPlatform extends PlatformInterface {
     );
   }
 
+  Future<void> startHeartbeatEvents(String frequency) async {
+    throw UnimplementedError(
+      'startHeartbeatEvents() has not been implemented.',
+    );
+  }
+
+  Future<void> stopHeartbeatEvents() async {
+    throw UnimplementedError('stopHeartbeatEvents() has not been implemented.');
+  }
+
   Future<void> generateNewSession() async {
     throw UnimplementedError('generateNewSession() has not been implemented.');
   }

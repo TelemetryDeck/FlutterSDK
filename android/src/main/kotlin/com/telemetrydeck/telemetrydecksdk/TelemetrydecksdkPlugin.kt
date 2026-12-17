@@ -3,6 +3,7 @@ package com.telemetrydeck.telemetrydecksdk
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import com.telemetrydeck.sdk.HeartbeatFrequency
 import com.telemetrydeck.sdk.PurchaseEvent
 import com.telemetrydeck.sdk.PurchaseType
 import com.telemetrydeck.sdk.TelemetryDeck
@@ -64,6 +65,16 @@ class TelemetrydecksdkPlugin : FlutterPlugin, MethodCallHandler {
 
             "stopAndSendDurationSignal" -> {
                 nativeStopAndSendDurationSignal(call, result)
+            }
+
+            "startHeartbeatEvents" -> {
+                nativeStartHeartbeatEvents(call, result)
+            }
+
+            "stopHeartbeatEvents" -> {
+                runGuarded(result) {
+                    TelemetryDeck.stopHeartbeatEvents()
+                }
             }
 
             "generateNewSession" -> {
@@ -216,6 +227,22 @@ class TelemetrydecksdkPlugin : FlutterPlugin, MethodCallHandler {
 
         runInBackground(result) {
             TelemetryDeck.stopAndSendDurationSignal(signalType, parameters.orEmpty())
+        }
+    }
+
+    private fun nativeStartHeartbeatEvents(call: MethodCall, result: Result) {
+        val frequencyString = call.requiredArgument<String>("frequency", result) ?: return
+
+        val frequency = when (frequencyString) {
+            "minute" -> HeartbeatFrequency.MINUTE
+            else -> {
+                result.error("INVALID_ARGUMENT", "Invalid heartbeat frequency: $frequencyString", null)
+                return
+            }
+        }
+
+        runGuarded(result) {
+            TelemetryDeck.startHeartbeatEvents(frequency)
         }
     }
 
@@ -389,6 +416,12 @@ class TelemetrydecksdkPlugin : FlutterPlugin, MethodCallHandler {
                 return
             }
 
+            val namespace = arguments["namespace"] as? String
+            if (namespace.isNullOrEmpty()) {
+                result.error("INVALID_ARGUMENT", "Expected value namespace is not provided.", null)
+                return
+            }
+
             val apiBaseURL = arguments["apiBaseURL"] as? String?
             val defaultUser = arguments["defaultUser"] as? String?
             val debug = arguments["debug"] as? Boolean
@@ -397,43 +430,41 @@ class TelemetrydecksdkPlugin : FlutterPlugin, MethodCallHandler {
             val defaultSignalPrefix = arguments["defaultSignalPrefix"] as? String?
             val defaultParameterPrefix = arguments["defaultParameterPrefix"] as? String?
             val defaultParameters = arguments["defaultParameters"] as? Map<String, String>?
-            val namespace = arguments["namespace"] as? String?
 
-            val builder = TelemetryDeck.Builder()
-                .appID(appID)
+            val failure = captureFailure {
+                val builder = TelemetryDeck.Builder()
+                    .appID(appID)
+                    .namespace(namespace)
 
-            apiBaseURL?.let {
-                builder.baseURL(it)
-            }
-            defaultUser?.let {
-                builder.defaultUser(it)
-            }
-            debug?.let {
-                builder.showDebugLogs(it)
-            }
-            testMode?.let {
-                builder.testMode(it)
-            }
-            salt?.let {
-                builder.salt(it)
-            }
-            namespace?.let {
-                builder.namespace(it)
-            }
+                apiBaseURL?.let {
+                    builder.baseURL(it)
+                }
+                defaultUser?.let {
+                    builder.defaultUser(it)
+                }
+                debug?.let {
+                    builder.showDebugLogs(it)
+                }
+                testMode?.let {
+                    builder.testMode(it)
+                }
+                salt?.let {
+                    builder.salt(it)
+                }
 
-            if (defaultSignalPrefix != null || defaultParameterPrefix != null) {
-                builder.addProvider(DefaultPrefixProvider(defaultSignalPrefix, defaultParameterPrefix))
-            }
+                if (defaultSignalPrefix != null || defaultParameterPrefix != null) {
+                    builder.addProvider(DefaultPrefixProvider(defaultSignalPrefix, defaultParameterPrefix))
+                }
 
-            if (defaultParameters != null) {
-                val isSDKMetadata = { key: String -> key.startsWith(SDKMetadataProvider.PARAMETER_PREFIX) }
-                builder.addProvider(DefaultParameterProvider(defaultParameters.filterKeys { !isSDKMetadata(it) }))
-                builder.addProvider(SDKMetadataProvider(defaultParameters.filterKeys(isSDKMetadata)))
-            }
+                if (defaultParameters != null) {
+                    val isSDKMetadata = { key: String -> key.startsWith(SDKMetadataProvider.PARAMETER_PREFIX) }
+                    builder.addProvider(DefaultParameterProvider(defaultParameters.filterKeys { !isSDKMetadata(it) }))
+                    builder.addProvider(SDKMetadataProvider(defaultParameters.filterKeys(isSDKMetadata)))
+                }
 
-            runGuarded(result) {
                 TelemetryDeck.start(applicationContext as Application, builder)
             }
+            reply(result, failure, "INIT_FAILED")
         } else {
             result.error("INVALID_ARGUMENT", "Arguments are not a map", null)
         }
@@ -469,11 +500,11 @@ class TelemetrydecksdkPlugin : FlutterPlugin, MethodCallHandler {
             e
         }
 
-    private fun reply(result: Result, failure: Throwable?) {
+    private fun reply(result: Result, failure: Throwable?, errorCode: String = "TELEMETRY_ERROR") {
         if (failure == null) {
             result.success(null)
         } else {
-            result.error("TELEMETRY_ERROR", failure.message ?: failure.toString(), null)
+            result.error(errorCode, failure.message ?: failure.toString(), null)
         }
     }
 

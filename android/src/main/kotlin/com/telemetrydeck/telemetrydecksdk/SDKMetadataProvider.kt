@@ -17,8 +17,8 @@ internal class SDKMetadataProvider(private val parameters: Map<String, String>) 
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> = additionalPayload + parameters
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> = additionalPayload + parameters
 
     companion object {
         const val PARAMETER_PREFIX = "TelemetryDeck.SDK."

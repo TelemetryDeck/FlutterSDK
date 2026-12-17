@@ -38,6 +38,16 @@ class SignalButtons extends StatelessWidget {
             parameters: {"Example.outcome": "done"},
           ),
         ),
+        const _SectionHeader('Heartbeat'),
+        SignalButton(
+          label: 'startHeartbeatEvents',
+          action: () =>
+              Telemetrydecksdk.startHeartbeatEvents(HeartbeatFrequency.minute),
+        ),
+        SignalButton(
+          label: 'stopHeartbeatEvents',
+          action: Telemetrydecksdk.stopHeartbeatEvents,
+        ),
         const _SectionHeader('Navigation'),
         SignalButton(
           label: 'navigate home -> settings',

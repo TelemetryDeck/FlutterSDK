@@ -8,6 +8,7 @@ import FlutterMacOS
 import TelemetryDeck
 
 public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
+    /// Whether the native client is running. Read and written only by enqueued operations, which run one at a time.
     private var isRunning = false
     private var pendingOperation: Task<Void, Never>?
 
@@ -64,6 +65,12 @@ public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
             nativeUserRatingSubmitted(call, result: result)
         case "errorOccurred":
             nativeErrorOccurred(call, result: result)
+        case "startHeartbeatEvents":
+            nativeStartHeartbeatEvents(call, result: result)
+        case "stopHeartbeatEvents":
+            runWhenStarted(result) {
+                await TelemetryDeck.stopHeartbeatEvents()
+            }
         default:
             result(FlutterMethodNotImplemented)
         }
@@ -105,9 +112,9 @@ public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
     }
 
     private func nativeStop(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-        isRunning = false
         enqueue {
             await TelemetryDeck.terminate()
+            self.isRunning = false
             result(nil)
         }
     }
@@ -122,12 +129,10 @@ public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
     }
 
     private func runWhenStarted(_ result: @escaping FlutterResult, _ operation: @escaping @Sendable () async -> Void) {
-        guard isRunning else {
-            result(nil)
-            return
-        }
         enqueue {
-            await operation()
+            if self.isRunning {
+                await operation()
+            }
             result(nil)
         }
     }
@@ -180,6 +185,27 @@ public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
         }
     }
 
+    private func nativeStartHeartbeatEvents(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let arguments = call.arguments as? [String: Any],
+              let frequencyString = arguments["frequency"] as? String else {
+            result(FlutterError(code: "INVALID_ARGUMENT", message: "frequency is required", details: nil))
+            return
+        }
+
+        let frequency: TelemetryDeck.HeartbeatFrequency
+        switch frequencyString {
+        case "minute":
+            frequency = .minute
+        default:
+            result(FlutterError(code: "INVALID_ARGUMENT", message: "Invalid heartbeat frequency: \(frequencyString)", details: nil))
+            return
+        }
+
+        runWhenStarted(result) {
+            await TelemetryDeck.startHeartbeatEvents(frequency)
+        }
+    }
+
     private func nativeInitialize(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         guard let arguments = call.arguments as? [String: Any] else {
             result(FlutterError(code: "INVALID_ARGUMENT", message: "Arguments are not a map", details: nil))
@@ -198,11 +224,21 @@ public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
             return
         }
 
-        let apiBaseURL = (arguments["apiBaseURL"] as? String).flatMap(URL.init(string:))
+        guard UUID(uuidString: appID) != nil else {
+            result(FlutterError(code: "INIT_FAILED", message: "appID is not a UUID: \(appID)", details: nil))
+            return
+        }
+
+        let apiBaseURLString = arguments["apiBaseURL"] as? String ?? "https://nom.telemetrydeck.com"
+        guard let apiBaseURL = URL(string: apiBaseURLString), apiBaseURL.scheme != nil, apiBaseURL.host != nil else {
+            result(FlutterError(code: "INIT_FAILED", message: "apiBaseURL is not a valid URL: \(apiBaseURLString)", details: nil))
+            return
+        }
+
         let config = TelemetryDeck.Config(
             appID: appID,
             namespace: namespace,
-            apiBaseURL: apiBaseURL ?? URL(string: "https://nom.telemetrydeck.com")!,
+            apiBaseURL: apiBaseURL,
             salt: arguments["salt"] as? String ?? ""
         )
 
@@ -219,13 +255,12 @@ public class TelemetrydecksdkPlugin: NSObject, FlutterPlugin {
         // by default, the library logs with level .info
         let logger: (any Logging)? = (arguments["debug"] as? Bool == true) ? DefaultLogger(minimumLevel: .debug) : nil
 
-        isRunning = true
         enqueue {
             do {
                 try await TelemetryDeck.initialize(configuration: config, processors: processors, logger: logger)
+                self.isRunning = true
                 result(nil)
             } catch {
-                await MainActor.run { self.isRunning = false }
                 result(FlutterError(code: "INIT_FAILED", message: error.localizedDescription, details: nil))
             }
         }

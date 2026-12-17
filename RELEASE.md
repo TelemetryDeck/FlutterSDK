@@ -19,9 +19,9 @@ The Flutter SDK depends on the latest major version of the native SDKs. This is 
 On Android, the dependency is configured in `android/build.gradle`:
 
 ```
-implementation 'com.telemetrydeck:kotlin-sdk:7.3.1'
+implementation 'com.telemetrydeck:kotlin-sdk:7.4.1'
 ```
 
-On iOS and macOS, the dependency is configured in `darwin/telemetrydecksdk/Package.swift` using the Swift Package Manager dependency format `.package(url: "https://github.com/TelemetryDeck/SwiftSDK", exact: "3.0.0-beta.6")`.
+On iOS and macOS, the dependency is configured in `darwin/telemetrydecksdk/Package.swift` using the Swift Package Manager dependency format `.package(url: "https://github.com/TelemetryDeck/SwiftSDK", exact: "3.0.0-beta.10")`.
 
 Note: Flutter's Swift Package Manager integration resolves the SwiftSDK dependency when building the example app, updating the `Package.resolved` files in the ios and macos folders of the example project accordingly.

@@ -62,6 +62,29 @@ void main() {
     },
   );
 
+  test(
+    'calls made right after an unawaited start reach the platform after it',
+    () async {
+      final started = Telemetrydecksdk.start(
+        const TelemetryManagerConfiguration(
+          appID: "XXXX-XXXX-XXXXX",
+          namespace: "my-namespace",
+        ),
+      );
+      final sent = Telemetrydecksdk.send("Test.signal");
+      final heartbeats = Telemetrydecksdk.startHeartbeatEvents(
+        HeartbeatFrequency.minute,
+      );
+      await Future.wait([started, sent, heartbeats]);
+
+      expect(calls.map((call) => call.method), [
+        'start',
+        'send',
+        'startHeartbeatEvents',
+      ]);
+    },
+  );
+
   test('send passes payload values as strings', () async {
     await Telemetrydecksdk.send(
       "Test.signal",
@@ -77,6 +100,20 @@ void main() {
       'additionalPayload': {"count": "3", "flag": "true"},
       'floatValue': 1.5,
     });
+  });
+
+  test('startHeartbeatEvents passes the frequency by name', () async {
+    await Telemetrydecksdk.startHeartbeatEvents(HeartbeatFrequency.minute);
+
+    expect(calls.single.method, 'startHeartbeatEvents');
+    expect(calls.single.arguments, {'frequency': 'minute'});
+  });
+
+  test('stopHeartbeatEvents is sent without arguments', () async {
+    await Telemetrydecksdk.stopHeartbeatEvents();
+
+    expect(calls.single.method, 'stopHeartbeatEvents');
+    expect(calls.single.arguments, isNull);
   });
 
   test('native errors complete the Future with a PlatformException', () async {

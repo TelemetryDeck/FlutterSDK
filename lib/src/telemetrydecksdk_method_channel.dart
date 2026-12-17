@@ -58,6 +58,18 @@ class MethodChannelTelemetrydecksdk extends TelemetrydecksdkPlatform {
   }
 
   @override
+  Future<void> startHeartbeatEvents(String frequency) async {
+    await methodChannel.invokeMethod<void>('startHeartbeatEvents', {
+      'frequency': frequency,
+    });
+  }
+
+  @override
+  Future<void> stopHeartbeatEvents() async {
+    await methodChannel.invokeMethod<void>('stopHeartbeatEvents');
+  }
+
+  @override
   Future<void> generateNewSession() async {
     await methodChannel.invokeMethod<void>('generateNewSession');
   }
