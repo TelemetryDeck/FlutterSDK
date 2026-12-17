@@ -4,7 +4,7 @@ import FlutterMacOS
 import Flutter
 #endif
 import XCTest
-import TelemetryDeck
+@testable import TelemetryDeck
 
 @testable import telemetrydecksdk
 
@@ -77,6 +77,130 @@ class RunnerTests: XCTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    func testStart_withEmptyNamespace_returnsError() {
+        let call = FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
+            "namespace": ""
+        ])
+
+        let expectation = expectation(description: "start returns error")
+        plugin.handle(call) { result in
+            guard let error = result as? FlutterError else {
+                XCTFail("Expected FlutterError")
+                return
+            }
+            XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+            XCTAssertEqual(error.message, "Expected value namespace is not provided.")
+            expectation.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+    }
+
+    func testStart_withReservedNamespace_returnsInitFailed() async {
+        let call = FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
+            "namespace": "w"
+        ])
+
+        let expectation = expectation(description: "start returns error")
+        plugin.handle(call) { result in
+            guard let error = result as? FlutterError else {
+                XCTFail("Expected FlutterError")
+                return
+            }
+            XCTAssertEqual(error.code, "INIT_FAILED")
+            expectation.fulfill()
+        }
+        await fulfillment(of: [expectation], timeout: 5)
+
+        let sessionID = await TelemetryDeck.sessionID
+        XCTAssertNil(sessionID)
+    }
+
+    func testStart_withInvalidNamespaceCharacters_returnsInitFailed() async {
+        let call = FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
+            "namespace": "my namespace"
+        ])
+
+        let expectation = expectation(description: "start returns error")
+        plugin.handle(call) { result in
+            guard let error = result as? FlutterError else {
+                XCTFail("Expected FlutterError")
+                return
+            }
+            XCTAssertEqual(error.code, "INIT_FAILED")
+            expectation.fulfill()
+        }
+        await fulfillment(of: [expectation], timeout: 5)
+
+        let sessionID = await TelemetryDeck.sessionID
+        XCTAssertNil(sessionID)
+    }
+
+    func testStart_withRejectedConfiguration_returnsInitFailed() async {
+        let appID = "32CB6574-6732-4238-879F-582FEBEB6536"
+        let rejectedArguments = [
+            ["appID": "", "namespace": "testNamespace"],
+            ["appID": "not-a-uuid", "namespace": "testNamespace"],
+            ["appID": "32CB6574-6732-4238-879F", "namespace": "testNamespace"],
+            ["appID": appID, "namespace": " "],
+            ["appID": appID, "namespace": "testNamespace", "apiBaseURL": ""],
+            ["appID": appID, "namespace": "testNamespace", "apiBaseURL": "nom.telemetrydeck.com"],
+            ["appID": appID, "namespace": "testNamespace", "apiBaseURL": "not a url"]
+        ]
+
+        for arguments in rejectedArguments {
+            let expectation = expectation(description: "start returns error")
+            plugin.handle(FlutterMethodCall(methodName: "start", arguments: arguments)) { result in
+                XCTAssertEqual((result as? FlutterError)?.code, "INIT_FAILED", "\(arguments)")
+                expectation.fulfill()
+            }
+            await fulfillment(of: [expectation], timeout: 5)
+
+            let sessionID = await TelemetryDeck.sessionID
+            XCTAssertNil(sessionID, "\(arguments)")
+        }
+    }
+
+    func testStart_withArgumentsThatAreNotAMap_returnsError() {
+        let call = FlutterMethodCall(methodName: "start", arguments: "32CB6574-6732-4238-879F-582FEBEB6536")
+
+        let expectation = expectation(description: "start returns error")
+        plugin.handle(call) { result in
+            guard let error = result as? FlutterError else {
+                XCTFail("Expected FlutterError")
+                return
+            }
+            XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+            XCTAssertEqual(error.message, "Arguments are not a map")
+            expectation.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+    }
+
+    func testStartAgain_withRejectedAppID_keepsClientRunning() {
+        initializeSDK()
+
+        let rejected = expectation(description: "start returns error")
+        plugin.handle(FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "not-a-uuid",
+            "namespace": "testNamespace"
+        ])) { result in
+            XCTAssertEqual((result as? FlutterError)?.code, "INIT_FAILED")
+            rejected.fulfill()
+        }
+        waitForExpectations(timeout: 5)
+
+        let sessionChecked = expectation(description: "session is active")
+        Task {
+            let sessionID = await TelemetryDeck.sessionID
+            XCTAssertNotNil(sessionID)
+            sessionChecked.fulfill()
+        }
+        waitForExpectations(timeout: 5)
+    }
+
     func testStart_withOptionalParameters() async {
         let call = FlutterMethodCall(methodName: "start", arguments: [
             "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
@@ -140,6 +264,63 @@ class RunnerTests: XCTestCase {
             sessionChecked.fulfill()
         }
         waitForExpectations(timeout: 5)
+    }
+
+    func testStartAgain_withRejectedNamespace_keepsClientRunning() {
+        initializeSDK()
+
+        let rejected = expectation(description: "start returns error")
+        plugin.handle(FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
+            "namespace": "w"
+        ])) { result in
+            XCTAssertEqual((result as? FlutterError)?.code, "INIT_FAILED")
+            rejected.fulfill()
+        }
+        waitForExpectations(timeout: 5)
+
+        let heartbeatsStarted = expectation(description: "startHeartbeatEvents completes")
+        plugin.handle(FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [
+            "frequency": "minute"
+        ])) { result in
+            XCTAssertNil(result)
+            heartbeatsStarted.fulfill()
+        }
+        waitForExpectations(timeout: 5)
+
+        assertHeartbeatEventsRunning(true)
+    }
+
+    func testStartImmediatelyAfterRejectedStart_leavesSDKRunning() {
+        let rejected = expectation(description: "start returns error")
+        plugin.handle(FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
+            "namespace": "w"
+        ])) { result in
+            XCTAssertEqual((result as? FlutterError)?.code, "INIT_FAILED")
+            rejected.fulfill()
+        }
+        let started = expectation(description: "start completes")
+        plugin.handle(FlutterMethodCall(methodName: "start", arguments: [
+            "appID": "32CB6574-6732-4238-879F-582FEBEB6536",
+            "namespace": "testNamespace",
+            "testMode": true
+        ])) { result in
+            XCTAssertNil(result)
+            started.fulfill()
+        }
+        waitForExpectations(timeout: 10)
+
+        let heartbeatsStarted = expectation(description: "startHeartbeatEvents completes")
+        plugin.handle(FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [
+            "frequency": "minute"
+        ])) { result in
+            XCTAssertNil(result)
+            heartbeatsStarted.fulfill()
+        }
+        waitForExpectations(timeout: 5)
+
+        assertHeartbeatEventsRunning(true)
     }
 
     func testSend_withRequiredSignalType() {
@@ -816,6 +997,100 @@ class RunnerTests: XCTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    func testStartHeartbeatEvents() {
+        initializeSDK()
+
+        let call = FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [
+            "frequency": "minute"
+        ])
+
+        let expectation = expectation(description: "startHeartbeatEvents completes")
+        plugin.handle(call) { result in
+            XCTAssertNil(result)
+            expectation.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+
+        assertHeartbeatEventsRunning(true)
+    }
+
+    func testHeartbeatEvents_beforeStart_areIgnored() {
+        let started = expectation(description: "startHeartbeatEvents completes")
+        plugin.handle(FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [
+            "frequency": "minute"
+        ])) { result in
+            XCTAssertNil(result)
+            started.fulfill()
+        }
+        let stopped = expectation(description: "stopHeartbeatEvents completes")
+        plugin.handle(FlutterMethodCall(methodName: "stopHeartbeatEvents", arguments: nil)) { result in
+            XCTAssertNil(result)
+            stopped.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+
+        initializeSDK()
+        assertHeartbeatEventsRunning(false)
+    }
+
+    func testStartHeartbeatEvents_withMissingFrequency_returnsError() {
+        initializeSDK()
+
+        let call = FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [:])
+
+        let expectation = expectation(description: "startHeartbeatEvents returns error")
+        plugin.handle(call) { result in
+            guard let error = result as? FlutterError else {
+                XCTFail("Expected FlutterError")
+                return
+            }
+            XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+            XCTAssertEqual(error.message, "frequency is required")
+            expectation.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+    }
+
+    func testStartHeartbeatEvents_withUnknownFrequency_returnsError() {
+        initializeSDK()
+
+        let call = FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [
+            "frequency": "hour"
+        ])
+
+        let expectation = expectation(description: "startHeartbeatEvents returns error")
+        plugin.handle(call) { result in
+            guard let error = result as? FlutterError else {
+                XCTFail("Expected FlutterError")
+                return
+            }
+            XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+            XCTAssertEqual(error.message, "Invalid heartbeat frequency: hour")
+            expectation.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+    }
+
+    func testStopHeartbeatEvents() {
+        initializeSDK()
+
+        let startCall = FlutterMethodCall(methodName: "startHeartbeatEvents", arguments: [
+            "frequency": "minute"
+        ])
+        plugin.handle(startCall) { _ in }
+
+        let call = FlutterMethodCall(methodName: "stopHeartbeatEvents", arguments: nil)
+
+        let expectation = expectation(description: "stopHeartbeatEvents completes")
+        plugin.handle(call) { result in
+            XCTAssertNil(result)
+            expectation.fulfill()
+        }
+        waitForExpectations(timeout: 1)
+
+        assertHeartbeatEventsRunning(false)
+    }
+
     func testUnknownMethod_returnsNotImplemented() {
         let call = FlutterMethodCall(methodName: "unknownMethod", arguments: nil)
 
@@ -838,6 +1113,16 @@ class RunnerTests: XCTestCase {
         plugin.handle(call) { result in
             XCTAssertNil(result)
             expectation.fulfill()
+        }
+        waitForExpectations(timeout: 5)
+    }
+
+    private func assertHeartbeatEventsRunning(_ expected: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let checked = expectation(description: "heartbeat tracker is checked")
+        Task {
+            let isRunning = await TelemetryDeck.client()?.heartbeatTracker.isRunning
+            XCTAssertEqual(isRunning, expected, file: file, line: line)
+            checked.fulfill()
         }
         waitForExpectations(timeout: 5)
     }

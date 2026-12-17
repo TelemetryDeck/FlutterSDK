@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:telemetrydecksdk/src/error_category.dart';
+import 'package:telemetrydecksdk/src/heartbeat_frequency.dart';
 import 'package:telemetrydecksdk/src/purchase_event.dart';
 import 'package:telemetrydecksdk/src/purchase_type.dart';
 import 'package:telemetrydecksdk/src/telemetry_manager_configuration.dart';
@@ -17,7 +18,7 @@ abstract class Telemetrydecksdk {
       (values ?? {}).map((key, value) => MapEntry(key, value.toString()));
 
   static Future<void> start(TelemetryManagerConfiguration configuration) async {
-    final enrichedDefaultParameters = await _telemetryProvider.enrich(
+    final enrichedDefaultParameters = _telemetryProvider.enrich(
       configuration.defaultParameters,
     );
     final enrichedConfiguration = configuration.copyWith(
@@ -62,6 +63,21 @@ abstract class Telemetrydecksdk {
       signalType,
       parameters: parameters ?? {},
     );
+  }
+
+  /// Sends a `TelemetryDeck.Session.heartbeat` signal at the beginning of every
+  /// [frequency] interval of foreground use.
+  ///
+  /// Requires a started client: call [start] first.
+  static Future<void> startHeartbeatEvents(HeartbeatFrequency frequency) async {
+    await TelemetrydecksdkPlatform.instance.startHeartbeatEvents(
+      frequency.name,
+    );
+  }
+
+  /// Stops sending heartbeat signals.
+  static Future<void> stopHeartbeatEvents() async {
+    await TelemetrydecksdkPlatform.instance.stopHeartbeatEvents();
   }
 
   static Future<void> generateNewSession() async {

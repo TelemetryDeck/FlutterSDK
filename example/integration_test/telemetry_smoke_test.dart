@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:telemetrydecksdk/telemetrydecksdk.dart';
@@ -27,6 +28,7 @@ const expectedSignalTypes = {
   "IntegrationTest.send",
   "IntegrationTest.sendWithPayload",
   "IntegrationTest.duration",
+  "TelemetryDeck.Session.heartbeat",
   "TelemetryDeck.Navigation.pathChanged",
   "TelemetryDeck.Acquisition.userAcquired",
   "TelemetryDeck.Acquisition.leadStarted",
@@ -66,7 +68,23 @@ void main() {
     (tester) async {
       expect(personalAccessToken, isNotEmpty,
           reason: "pass --dart-define=TD_PAT=<token> to verify delivery");
+      await expectLater(
+        Telemetrydecksdk.start(
+          TelemetryManagerConfiguration(
+            appID: configuration.appID,
+            namespace: "w",
+          ),
+        ),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'INIT_FAILED',
+          ),
+        ),
+      );
       await Telemetrydecksdk.start(configuration);
+      await Telemetrydecksdk.startHeartbeatEvents(HeartbeatFrequency.minute);
 
       await Telemetrydecksdk.send("IntegrationTest.send");
       await Telemetrydecksdk.send(
@@ -141,6 +159,7 @@ void main() {
       );
 
       final delivered = await awaitDeliveredSignalTypes();
+      await Telemetrydecksdk.stopHeartbeatEvents();
       await Telemetrydecksdk.stop();
 
       expect(delivered, containsAll(expectedSignalTypes),

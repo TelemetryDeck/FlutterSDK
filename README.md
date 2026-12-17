@@ -101,13 +101,11 @@ The Flutter SDK sets the following attributes itself, replacing the values of th
 
 ## Stop sending signals
 
-Prevent signals from being sent using the stop method:
+Stop the SDK and prevent events from being sent:
 
 ```dart
 Telemetrydecksdk.stop()
 ```
-
-Signals sent after `stop` are ignored until you call `start` again. Signals that are still cached are kept on disk and sent after the next call to `start`. On iOS and macOS, `stop` first sends one batch of cached signals immediately; on Android nothing is sent until the next `start`.
 
 ## Default Parameters
 
@@ -148,6 +146,23 @@ Telemetrydecksdk.stopAndSendDurationSignal("wizard_step1")
 ```
 
 Both methods accept an optional `parameters` map which is merged into the final signal. For more information, see [Duration Events](https://telemetrydeck.com/docs/articles/duration-events/).
+
+## Heartbeat signals
+
+Heartbeats send a `TelemetryDeck.Session.heartbeat` signal at the beginning of every interval of active use:
+
+```dart
+// heartbeats can only be started once the client has started
+await Telemetrydecksdk.start(configuration);
+
+// sends the first heartbeat right away, then one every minute while the app is in the foreground
+Telemetrydecksdk.startHeartbeatEvents(HeartbeatFrequency.minute);
+
+// no more heartbeats are sent
+Telemetrydecksdk.stopHeartbeatEvents();
+```
+
+Both methods require the client to be started: call `start()` first.
 
 ## Navigation signals
 
