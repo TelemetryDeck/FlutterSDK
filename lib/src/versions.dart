@@ -1,1 +1,1 @@
-const String telemetryClientVersion = "5.1.0";
+const String telemetryClientVersion = "5.1.1";
