@@ -1,3 +1,7 @@
+## 5.1.1
+
+- [iOS/macOS] The SwiftSDK has been updated to [3.0.1](https://github.com/TelemetryDeck/SwiftSDK/releases/tag/3.0.1).
+
 ## 5.1.0
 
 - Heartbeat signals: `startHeartbeatEvents(HeartbeatFrequency.minute)` sends a `TelemetryDeck.Session.heartbeat` signal at the beginning of every minute of active use, until `stopHeartbeatEvents()` or `stop()` is called.
