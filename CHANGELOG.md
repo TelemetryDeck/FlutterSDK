@@ -1,3 +1,7 @@
+## 5.1.2
+
+- [iOS/macOS] The SwiftSDK has been updated to [3.0.2](https://github.com/TelemetryDeck/SwiftSDK/releases/tag/3.0.2).
+
 ## 5.1.1
 
 - [iOS/macOS] The SwiftSDK has been updated to [3.0.1](https://github.com/TelemetryDeck/SwiftSDK/releases/tag/3.0.1).
